@@ -23,10 +23,30 @@
     return button(`备战装备栏 ${reserve.length}/${GEAR_RESERVE_CAP}`, 'gear-reserve', '', `small ${reserve.length >= GEAR_RESERVE_CAP ? 'danger' : 'subtle'}`);
   }
 
+  function allianceProgress(rows, { escape, bondIcon, primary }) {
+    const active = rows.filter(row => row.active).sort((a, b) => Number(b.bond.name === primary) - Number(a.bond.name === primary) || Number(b.advanced) - Number(a.advanced));
+    const pending = rows.filter(row => !row.active && row.actual > 0).sort((a, b) => Number(a.overLimit) - Number(b.overLimit) || a.missing - b.missing);
+
+    const badge = ({ bond, active, actual, count, harmony, advanced, advancedActual, advancedNeed, missing, overLimit }) => {
+      const usesHarmony = harmony && actual < bond.need;
+      const current = advanced ? advancedActual : usesHarmony ? count : actual;
+      const target = advanced ? advancedNeed : bond.need;
+      const unit = bond.needType ? '名精锐' : '人';
+      const progress = overLimit ? `${current}/${target} · 超员` : `${current}/${target}${advanced ? ' · 进阶' : usesHarmony ? ' · 含调和' : ''}`;
+      const status = active ? `已激活${advanced ? '进阶' : ''}` : overLimit ? '独行人数超出，请保留 1 名独行干员' : `未激活，还差 ${missing} ${unit}`;
+      const name = escape(bond.name);
+      return `<button type="button" class="pill bond-link ${active ? 'goal-hit' : 'bond-pending'}" data-action="bond-detail" data-bond="${name}" aria-label="${name} ${progress}，${status}，查看盟约详情" title="${status} · 点击查看本局成员">${bondIcon(bond)}${name} <small>${progress}</small></button>`;
+    };
+    return [
+      [active, '已激活盟约'], [pending, '未激活盟约'],
+    ].filter(([items]) => items.length).map(([items, title]) => `<div class="alliance-progress-group" role="group" aria-label="${title}"><strong>${title}</strong><div class="chips">${items.map(badge).join('')}</div></div>`).join('');
+  }
+
   function render({ squad, byId, unavailable, evaluate, hasHealer, tierTag, button, escape, avatar, bondIcon, skillEditor, gearReserve = [], deploymentLimit = 8, reference = null, expanded = true }) {
     const slots = squad.map((slot, index) => ({ slot, index, char: byId.get(slot.id), conflict: unavailable(slot.id) }));
     const valid = slots.filter(({ char, conflict }) => char && !conflict).map(({ slot }) => slot);
-    const active = evaluate(valid).filter(row => row.active);
+    const rows = evaluate(valid);
+    const active = rows.filter(row => row.active);
     const stats = [
       [`${valid.length} / ${deploymentLimit}`, '有效部署'],
       [new Set(valid.map(slot => slot.id)).size, '不同干员'],
@@ -52,11 +72,7 @@
         ${skillEditor?.(slot, index, char) || ''}
       </li>`;
     }).join('');
-    const alliances = active.map(({ bond, count, actual, advanced, advancedActual, advancedNeed, harmony }) => {
-      const usesHarmony = harmony && actual < bond.need;
-      const progress = advanced ? `${advancedActual}/${advancedNeed} · 进阶` : `${usesHarmony ? count : actual}/${bond.need}${usesHarmony ? ' · 含调和' : ''}`;
-      return `<span class="pill goal-hit">${bondIcon(bond)}${escape(bond.name)} <small>${progress}</small></span>`;
-    }).join('');
+    const alliances = allianceProgress(rows, { escape, bondIcon });
     const changes = reference ? compareAlliances(reference.rows, active) : [];
     const changeCount = changes.reduce((count, group) => count + group.names.length, 0);
     const comparison = reference ? `<section class="library-lineup-comparison" aria-label="盟约变化">
@@ -72,7 +88,7 @@
       <div class="library-lineup-content">
         <div class="controls">${reserveButton(gearReserve, button)}</div>
         ${comparison}
-        ${alliances ? `<div class="library-lineup-alliances"><h3>已激活盟约</h3><div class="chips">${alliances}</div></div>` : ''}
+        ${alliances ? `<div class="library-lineup-alliances alliance-progress">${alliances}</div>` : ''}
         ${members ? `<ul class="lineup-list">${members}</ul>` : '<div class="empty"><strong>当前阵容为空</strong><p>在干员卡片上点「加入阵容」。</p></div>'}
         ${members ? `<div class="controls">${conflictCount ? button(`移除 ${conflictCount} 个冲突槽位`, 'remove-conflicts', '', 'small danger') : ''}${button('清空阵容', 'clear-lineup', '', 'small subtle')}</div>` : ''}
       </div>
@@ -99,5 +115,5 @@
     ].filter(group => group.names.length);
   }
 
-  window.SG_ROSTER = { render, gearSummary, gearIcon, reserveButton };
+  window.SG_ROSTER = { render, allianceProgress, gearSummary, gearIcon, reserveButton };
 })();

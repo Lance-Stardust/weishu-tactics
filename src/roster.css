@@ -159,14 +159,9 @@
 }
 
 .library-lineup-alliances {
-  display: grid;
-  gap: 6px;
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
-
-.library-lineup-alliances h3 { font-size: 12px; }
-.library-lineup-alliances .pill small { font-size: 10px; }
 
 .lineup-row:has(.lineup-loadout) { flex-wrap: wrap; }
 

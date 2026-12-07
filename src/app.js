@@ -621,8 +621,8 @@
     }).join('') : empty('当前阵容为空', '应用一份方案，或从干员库手动加入。');
     $('lineup-controls').innerHTML = roster.reserveButton(state.gearReserve, button) + (state.squad.length ? `${conflictCount ? button(`移除 ${conflictCount} 个冲突槽位`, 'remove-conflicts', '', 'small danger') : ''}${button('清空阵容', 'clear-lineup', '', 'small subtle')}` : '');
     const showInactive = $('inactive-bonds')?.open;
-    $('activation-list').innerHTML = `<h3>盟约激活</h3>${active.length ? active.map(bondState).join('') : '<p class="muted">部署干员后可查看激活进度。</p>'}
-      <details id="inactive-bonds" ${showInactive ? 'open' : ''}><summary>未激活盟约 · ${rows.length - active.length}</summary>${rows.filter(row => !row.active).map(bondState).join('')}</details>`;
+    $('activation-list').innerHTML = `<h3>盟约进度</h3>${allianceProgress(rows) || '<p class="muted">部署干员后可查看激活进度。</p>'}
+      <details id="inactive-bonds" ${showInactive ? 'open' : ''}><summary>查看全部盟约</summary>${rows.map(bondState).join('')}</details>`;
     $('distribution').innerHTML = valid.length ? [
       ['职业分布', Object.keys(jobs), char => char.job],
       ['等阶分布', tiers, char => char.tier],
@@ -648,6 +648,11 @@
     const displayed = advanced ? row.advancedNeed : bond.need;
     const status = bond.name === '独行' && count > 1 ? '人数超出' : `${advanced ? advancedActual : count} / ${displayed}${advanced ? ' · 进阶' : ''}`;
     return `<details class="bond-state" data-active="${active}"><summary>${dot(bond)}<strong>${escape(bond.name)}</strong><span>${status}${harmony && !advanced ? '（含调和）' : ''}</span></summary>${effects(bond)}</details>`;
+  }
+
+  function allianceProgress(rows, primary) {
+    const content = roster.allianceProgress(rows, { escape, bondIcon: dot, primary });
+    return content ? `<div class="alliance-progress">${content}</div>` : '';
   }
 
   function renderTargetNeed() {
@@ -713,9 +718,7 @@
         const locked = state.keepLineup && slotIndex < state.squad.length;
         return memberToken(char.id, `${rules.isHealer(char) ? ' <span class="muted">治疗</span>' : ''}${slot.elite ? ' <span class="elite-mark">★精锐</span>' : ''}${locked ? ' <span class="muted">已部署</span>' : ''}`);
       }).join('');
-      const gained = plan.bonds.filter(row => row.active || row.bond.name in state.targets);
-      const tags = gained.map(row => `<span class="pill${row.bond.name in state.targets ? ' goal-hit' : ''}">${dot(row.bond)}${escape(row.bond.name)}${row.advanced ? ' · 进阶' : row.active ? '' : ' · 未激活'}</span>`).join('');
-      return `<article class="result-card"><div class="result-header"><div><strong>方案 ${String(index + 1).padStart(2, '0')}</strong><div class="result-meta">${plan.squad.length} 槽 · ${plan.activeCount} 项盟约 · 平均 ${Number(plan.avgTier).toFixed(1)} 阶${state.keepLineup ? ` · 新增 ${plan.added} 名` : ''}</div></div>${button('应用阵容', 'apply-plan', `data-index="${index}"`, 'small')}</div><div class="result-members">${members}</div><div class="result-bonds">${tags}</div></article>`;
+      return `<article class="result-card"><div class="result-header"><div><strong>方案 ${String(index + 1).padStart(2, '0')}</strong><div class="result-meta">${plan.squad.length} 槽 · ${plan.activeCount} 项盟约 · 平均 ${Number(plan.avgTier).toFixed(1)} 阶${state.keepLineup ? ` · 新增 ${plan.added} 名` : ''}</div></div>${button('应用阵容', 'apply-plan', `data-index="${index}"`, 'small')}</div><div class="result-members">${members}</div>${allianceProgress(rules.evaluate(plan.squad))}</article>`;
     }).join('');
   }
 
@@ -1047,7 +1050,7 @@
     const available = ids.filter(id => !unavailable(id)).length;
     const category = bond.category === '核心' ? '主盟约 · 核心' : bond.category === '附加' ? '副盟约 · 附加' : '特殊盟约';
     $('bond-dialog-body').innerHTML = `<header class="dialog-header"><div class="operator-identity">${dot(bond)}<div><div class="section-label">盟约详情</div><h2 id="bond-dialog-title">${escape(bond.name)}</h2><p class="muted">${category} · ${escape(goalLabel(bond, bond.need))}${bond.advancedNeed ? ` / ${escape(goalLabel(bond, bond.advancedNeed))}` : ''}</p></div></div>${button('×', 'close-bond-dialog', 'aria-label="关闭盟约详情"', 'small subtle')}</header>
-      ${effects(bond)}<section class="catalog-detail-content"><h3>本局成员</h3><p class="muted">${ids.length ? `${available} / ${ids.length} 名可用 · 点击成员查看干员档案` : '任意干员的精锐状态均可计入'}</p>${ids.length ? `<div class="chips">${members.map(char => memberToken(char.id, unavailable(char.id) ? ` <span class="muted">${escape(unavailable(char.id))}</span>` : '')).join('')}</div>` : ''}</section>`;
+      ${effects(bond)}<section class="catalog-detail-content"><h3>本局成员</h3><p class="muted">${ids.length ? `${available} / ${ids.length} 名可用 · 点击成员查看干员档案` : bond.needType ? '任意干员的精锐状态均可计入' : '本局卡池中暂无自带此盟约的干员。'}</p>${ids.length ? `<div class="chips">${members.map(char => memberToken(char.id, unavailable(char.id) ? ` <span class="muted">${escape(unavailable(char.id))}</span>` : '')).join('')}</div>` : ''}</section>`;
   }
 
   function openBondDialog(name) {
@@ -1312,21 +1315,12 @@
       ${ready ? stageMembers(stage.squad, state.coreId) : ''}${swap ? `<p class="route-transition">${escape(swap)}</p>` : ''}${roleNotes(stage.roles)}${ready ? sourceDetails(stage.sources) : ''}</article>`;
   }
 
-  function activeBondBadges(rows, primary) {
-    const ordered = rows.slice().sort((a, b) => Number(b.bond.name === primary) - Number(a.bond.name === primary) || Number(b.advanced) - Number(a.advanced));
-    return ordered.map(({ bond, count, actual, advanced, advancedActual, harmony }) => {
-      const usesHarmony = harmony && actual < bond.need;
-      const number = advanced ? advancedActual : usesHarmony ? count : actual;
-      return `<span class="pill${bond.name === primary ? ' goal-hit' : ''}" title="${escape(bondEffects(bond, state.strategyId).join('\n'))}">${dot(bond)}${escape(bond.name)} ${number}${bond.needType ? '精锐' : '人'}${advanced ? ' · 进阶' : usesHarmony ? ' · 含调和' : ''}</span>`;
-    }).join('');
-  }
-
   function renderComposition(composition, index, primary) {
-    const { squad, activeBonds, roles, label } = composition;
+    const { squad, roles, label } = composition;
     const high = squad.filter(slot => byId.get(slot.id).tierNum >= 5).length;
     const keyRoles = (roles || []).filter(role => !['输出核心', '锁定'].includes(role.label)).slice(0, 3);
     return `<article class="result-card route-composition"><header class="result-header"><div><div class="section-label">方案 ${String(index + 1).padStart(2, '0')}</div><h4>${escape(label)}</h4><div class="result-meta">${squad.length} 位 · ${high} 高阶</div></div>${routeApplyButton('late', label, index)}</header>
-      ${stageMembers(squad, state.coreId)}<div class="composition-bonds"><strong>激活盟约</strong><div class="chips">${activeBondBadges(activeBonds, primary)}</div></div>
+      ${stageMembers(squad, state.coreId)}${allianceProgress(rules.evaluate(squad), primary)}
       ${keyRoles.length ? `<ul class="composition-roles">${keyRoles.map(role => `<li title="${escape(role.text)}"><strong>${escape(byId.get(role.id)?.name)}</strong> <span>${escape(role.label)}</span></li>`).join('')}</ul>` : ''}
       </article>`;
   }

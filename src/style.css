@@ -1043,6 +1043,14 @@ button.token:hover {
 .bond-link { cursor: pointer; text-align: left; }
 .bond-link:hover { border-color: #a59062; background: var(--amber-wash); color: var(--amber-bright); }
 .bond-link:focus-visible, .operator-bond-filter:focus-visible, .catalog-details > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+.alliance-progress { display: grid; min-width: 0; gap: 10px; }
+.alliance-progress-group { display: grid; min-width: 0; gap: 4px; }
+.alliance-progress-group > strong { color: var(--muted); font-size: 12px; }
+.alliance-progress .pill small { font-size: 11px; font-variant-numeric: tabular-nums; }
+.alliance-progress .bond-pending { border-color: #485046; background: var(--input); color: var(--muted); }
+.alliance-progress .bond-pending .bond-icon, .alliance-progress .bond-pending .dot { filter: grayscale(1); }
+.alliance-progress .bond-pending:hover { border-color: var(--muted); color: var(--ink); }
 .bond-dialog .dialog-header .bond-icon { width: 36px; height: 36px; }
 .bond-dialog .chips { min-width: 0; }
 
