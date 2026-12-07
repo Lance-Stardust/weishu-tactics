@@ -104,8 +104,8 @@
     const banPickerBonds = new Set((Array.isArray(saved.banPickerBonds) ? saved.banPickerBonds : Array.isArray(saved.banRuleBonds) ? saved.banRuleBonds : []).filter(name => validBanBonds.has(name)));
     // 旧版推导结果按已登记名单保留，此后不再根据盟约自动生成禁用。
     const savedBans = Array.isArray(saved.banned) ? saved.banned : Array.isArray(saved.manualBans) ? saved.manualBans : [];
-    const deploymentDocument = saved.deploymentDocument === true;
-    const sizeCap = deploymentLimit(deploymentDocument);
+    const deploymentDocuments = [0, 1, 2].includes(saved.deploymentDocuments) ? saved.deploymentDocuments : Number(saved.deploymentDocument === true);
+    const sizeCap = deploymentLimit(deploymentDocuments);
     return {
       banned: new Set(savedBans.filter(name => pool.names.has(name))),
       banPickerBonds,
@@ -114,7 +114,7 @@
       gearReserve: rules.readGear(saved.gearReserve),
       squadReference: Array.isArray(saved.squadReference) ? saved.squadReference.filter(row => byBond.has(row?.name)).map(row => ({ name: row.name, advanced: Boolean(row.advanced) })) : null,
       targets: Object.fromEntries(Object.entries(saved.targets || {}).filter(([name]) => byBond.has(name)).map(([name, need]) => [name, bounded(need, 1, maxGoal(byBond.get(name)), byBond.get(name).need)])),
-      deploymentDocument,
+      deploymentDocuments,
       maxSize: bounded(saved.maxSize, 1, sizeCap, sizeCap),
       maxTier: bounded(saved.maxTier, 1, 6, 6),
       limit: [6, 12, 24, 48, 100].includes(saved.limit) ? saved.limit : 12,
@@ -265,8 +265,8 @@
     return pool.reason(id, state);
   }
 
-  function deploymentLimit(withDocument = state.deploymentDocument) {
-    return withDocument ? 9 : 8;
+  function deploymentLimit(documents = state.deploymentDocuments) {
+    return 8 + documents;
   }
 
   function deploymentFull() {
@@ -279,16 +279,16 @@
 
   function renderDeploymentOptions() {
     const limit = deploymentLimit();
-    $('deployment-document').checked = state.deploymentDocument;
+    $('deployment-document').value = state.deploymentDocuments;
     for (const [id, field] of [['route-size', 'routeSize'], ['max-size', 'maxSize']]) {
       $(id).max = limit;
       $(id).value = state[field];
     }
   }
 
-  function setDeploymentDocument(enabled) {
+  function setDeploymentDocuments(count) {
     const previous = deploymentLimit();
-    state.deploymentDocument = enabled;
+    state.deploymentDocuments = count;
     const limit = deploymentLimit();
     for (const field of ['routeSize', 'maxSize']) {
       state[field] = state[field] === previous ? limit : Math.min(state[field], limit);
@@ -1587,7 +1587,7 @@
       announce('已清空本局禁用');
     },
     'new-run': () => {
-      if ((state.banned.size || banRuleSelected.size || state.squad.length || state.expansionRun.size || state.expansionBlocked.size || state.strategyId || state.coreId || state.routeLocks.length || state.avoided.size || state.deploymentDocument || state.routeSecondaryBonds.length || state.gearReserve.length) && !window.confirm('开始新一局？将清空本局禁用、卡池、九人口、主核与副盟约、锁定避开及阵容配装，保留扩充预设。')) return;
+      if ((state.banned.size || banRuleSelected.size || state.squad.length || state.expansionRun.size || state.expansionBlocked.size || state.strategyId || state.coreId || state.routeLocks.length || state.avoided.size || state.deploymentDocuments || state.routeSecondaryBonds.length || state.gearReserve.length) && !window.confirm('开始新一局？将清空本局禁用、卡池、人事部文档使用记录、主核与副盟约、锁定避开及阵容配装，保留扩充预设。')) return;
       banCapture?.stop();
       $('ban-capture-status').textContent = '';
       state.banned.clear();
@@ -1595,7 +1595,7 @@
       state.banPickerBonds.clear();
       banRuleDraft.clear();
       state.avoided.clear();
-      setDeploymentDocument(false);
+      setDeploymentDocuments(0);
       state.squad = [];
       state.gearReserve = [];
       state.squadReference = null;
@@ -1941,18 +1941,20 @@
   }
 
   $('deployment-document').addEventListener('change', event => {
-    const enabled = event.target.checked;
-    if (!enabled && state.squad.length > deploymentLimit(false)) {
-      event.target.checked = true;
-      announce('阵容已占用 9 个位置，请先移除一个槽位。');
+    const count = Number(event.target.value);
+    const limit = deploymentLimit(count);
+    const excess = state.squad.length - limit;
+    if (count < state.deploymentDocuments && excess > 0) {
+      event.target.value = state.deploymentDocuments;
+      announce(`请先移除 ${excess} 个阵容槽位，再把部署上限调至 ${limit} 人。`);
       return;
     }
-    setDeploymentDocument(enabled);
+    setDeploymentDocuments(count);
     invalidateRoute();
     renderPreferenceButtons();
     renderStrategy();
     update({ lineup: true });
-    announce(`本局部署上限已调整为 ${deploymentLimit()} 人`);
+    announce(`本局部署上限已调整为 ${limit} 人`);
   });
 
   $('library-lineup').addEventListener('change', event => {
