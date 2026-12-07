@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101315">
+  <title>卫戍协议战术终端 · 配队示例</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="roster.css">
+  <script defer src="demo-data.js"></script>
+  <script defer src="pool.js"></script>
+  <script defer src="ban-rules.js"></script>
+  <script defer src="rules.js"></script>
+  <script defer src="engine.js"></script>
+  <script defer src="routes.js"></script>
+  <script defer src="ban-vision.js"></script>
+  <script defer src="ban-capture.js"></script>
+  <script defer src="roster.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none"><path d="M12 2.5 21 7v10l-9 4.5L3 17V7l9-4.5Z" stroke="currentColor" stroke-width="1.4"/><path d="m7 9 5 8 5-8M9 6.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></span>
+        <div class="brand-copy"><strong>卫戍协议</strong><small>TACTICAL TERMINAL</small></div>
+      </div>
+      <nav class="main-nav" aria-label="页面">
+        <button type="button" class="nav-btn" data-nav="mission" aria-current="page">战术面板</button>
+        <button type="button" class="nav-btn" data-nav="operators">干员库</button>
+        <button type="button" class="nav-btn" data-nav="bonds">盟约图鉴</button>
+        <button type="button" class="nav-btn" data-nav="equipment">装备库</button>
+      </nav>
+      <a href="https://weishu-tactics.pages.dev/" class="header-tag">正式版 ↗</a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="view-mission" class="view" aria-labelledby="mission-title">
+      <header class="hero">
+        <div class="hero-grid" aria-hidden="true"><svg viewBox="0 0 340 170" fill="none" preserveAspectRatio="xMidYMid slice"><g stroke="currentColor"><path d="m200-25 122 62v96l-122 62-122-62V37l122-62Z"/><path d="m200 1 95 48v72l-95 48-95-48V49l95-48Z"/><path d="m200 23 70 35v54l-70 35-70-35V58l70-35Z"/><path d="M200 23v124M130 58l140 54m0-54-140 54M160 85h80m-40-40v80" stroke-dasharray="4 5"/><circle cx="200" cy="85" r="21"/><circle cx="200" cy="85" r="4" fill="currentColor"/></g></svg></div>
+        <div class="hero-copy">
+          <div class="eyebrow">ACT.03 / 卫戍协议 · 规程</div>
+          <h1 id="mission-title">本局战术面板</h1>
+          <p class="hero-text">本页使用 14 张样例干员。试试禁用夕后，烛煌的「炎 6 ＋ 迅捷 ＋ 奥术」能否在 8 个部署位成型。</p>
+          <div class="controls hero-actions">
+            <button type="button" class="button small primary" data-action="open-ban-setup">录入本局禁用</button>
+          </div>
+        </div>
+        <div class="hero-stats" aria-label="本局统计">
+          <div class="stat"><strong id="hero-available">—</strong><small>可用干员</small></div>
+          <div class="stat"><strong id="hero-banned">00</strong><small>本局禁用</small></div>
+          <div class="stat"><strong id="hero-active">00</strong><small>已激活盟约</small></div>
+        </div>
+      </header>
+
+      <div class="dashboard">
+        <div class="dashboard-left">
+          <section class="panel ban-panel" aria-labelledby="ban-title">
+            <header class="panel-header">
+              <div><h2 id="ban-title" tabindex="-1">本局禁用</h2></div>
+              <button type="button" class="button subtle small" data-action="new-run">新开一局</button>
+            </header>
+            <div class="panel-body">
+              <p class="muted">按开局名单逐个标记。同一干员出现在多个盟约时，禁用状态同步。</p>
+              <details class="ban-import ban-rule-import" id="ban-rule-import">
+                <summary>按盟约录入 <span class="ban-rule-trial">试用</span></summary>
+                <div class="ban-import-body">
+                  <p class="muted">选择盟约查看候选，再勾选游戏中实际被禁用的干员。也可搜索或输入名单。</p>
+                  <p class="muted ban-rule-explanation">选择盟约只筛选候选，不会自动全选。最终禁用以勾选名单为准，点击应用后生效。</p>
+                  <div class="ban-rule-groups">
+                    <section class="ban-rule-group" aria-labelledby="ban-rule-core-title">
+                      <h3 id="ban-rule-core-title">大盟约（核心）</h3>
+                      <div class="ban-rule-options" id="ban-rule-core"></div>
+                    </section>
+                    <section class="ban-rule-group" aria-labelledby="ban-rule-extra-title">
+                      <h3 id="ban-rule-extra-title">小盟约（附加）</h3>
+                      <div class="ban-rule-options" id="ban-rule-extra"></div>
+                    </section>
+                  </div>
+                  <div class="controls"><button type="button" class="button small subtle" data-action="clear-ban-rule-filters">清空盟约筛选</button></div>
+                  <label>搜索候选干员<input id="ban-rule-search" type="search" placeholder="姓名 / 原型名（跨盟约搜索）" autocomplete="off"></label>
+                  <div class="controls ban-rule-actions">
+                    <button type="button" class="button small" id="ban-rule-select-shown" data-action="select-ban-rule-shown">全选当前结果</button>
+                    <button type="button" class="button small subtle" id="ban-rule-unselect-shown" data-action="unselect-ban-rule-shown">清空当前结果</button>
+                    <button type="button" class="button small subtle" id="ban-rule-suggest" data-action="suggest-ban-rule" title="仅追加按交叉规则推测的候选，仍需核对实际禁用名单">按交叉规则预选</button>
+                  </div>
+                  <p class="muted" id="ban-rule-summary" role="status" aria-live="polite"></p>
+                  <div class="ban-rule-preview" id="ban-rule-preview"></div>
+                  <p class="muted" id="ban-rule-status" role="status"></p>
+                  <div id="ban-rule-selected" class="ban-rule-selected chips" aria-label="待录入禁用名单"></div>
+                  <details class="ban-rule-name-entry">
+                    <summary>输入名单批量勾选</summary>
+                    <div class="ban-rule-name-body">
+                      <label>干员名单<textarea id="ban-rule-names" rows="2" maxlength="2000" placeholder="输入干员名，空格、顿号或换行分隔"></textarea></label>
+                      <div class="controls"><button type="button" class="button small" id="select-ban-rule-names" data-action="select-ban-rule-names">按名单勾选</button></div>
+                      <p class="muted" id="ban-rule-names-status" role="status"></p>
+                    </div>
+                  </details>
+                  <div class="controls ban-rule-actions">
+                    <button type="button" class="button small primary" id="apply-ban-rule" data-action="apply-ban-rule">应用所选禁用</button>
+                    <button type="button" class="button small subtle" id="reset-ban-rule-draft" data-action="reset-ban-rule-draft">清空全部勾选</button>
+                    <button type="button" class="button small subtle" id="ban-rule-revert" data-action="revert-ban-rule">恢复已登记名单</button>
+                  </div>
+                  <details class="ban-rule-notes">
+                    <summary>选择与应用说明</summary>
+                    <p class="muted">切换盟约或搜索会保留其他候选的勾选；全选、清空当前结果只影响当前显示的干员。「应用所选禁用」将用全部勾选替换已登记名单。「按交叉规则预选」仅为可选的快捷操作，预选后仍可逐人取消，不代表游戏必然禁用这些干员。自选扩充可一起选择；策略赠送干员不参与。</p>
+                  </details>
+                </div>
+              </details>
+              <div class="field-row ban-filter">
+                <label>按盟约对照<select id="ban-bond"></select></label>
+                <label>搜索干员<input id="ban-search" type="search" placeholder="姓名 / 原型名" autocomplete="off"></label>
+              </div>
+              <p class="muted" id="ban-pool-count"></p>
+              <div class="controls ban-bulk">
+                <button type="button" class="button small" data-action="ban-shown" id="ban-shown">全选禁用</button>
+                <button type="button" class="button small subtle" data-action="unban-shown" id="unban-shown">清空当前组</button>
+              </div>
+              <div class="ban-grid" id="ban-grid"></div>
+              <details class="ban-import" id="ban-import" hidden>
+                <summary>识别游戏窗口或截图</summary>
+                <div class="ban-import-body">
+                  <div class="ban-capture" id="ban-capture" hidden>
+                    <p class="muted">选择游戏窗口，在游戏里打开并滚动「本局禁用干员」，每屏停一下等识别。画面只在本机处理。</p>
+                    <div class="controls">
+                      <button type="button" class="button small" id="ban-capture-start" data-action="start-ban-capture">共享游戏窗口</button>
+                      <button type="button" class="button small subtle" id="ban-capture-rescan" data-action="rescan-ban-capture" hidden>重新识别这一屏</button>
+                      <button type="button" class="button small subtle" id="ban-capture-stop" data-action="stop-ban-capture" hidden>停止共享</button>
+                    </div>
+                    <p class="muted" id="ban-capture-status" role="status"></p>
+                  </div>
+                  <p class="muted">可直接按 Ctrl+V（Mac 用 ⌘+V）粘贴游戏「本局禁用干员」截图，连续粘贴会合并识别。也可一次选择多张图片，每张限 20 MB。图片在本机处理，核对后确认录入。</p>
+                  <label>选择截图（可多选）<input id="ban-image" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+                  <div class="controls"><button type="button" class="button small subtle" id="ban-image-clear" data-action="clear-ban-images" hidden>清空识别结果</button></div>
+                  <p class="muted" id="ban-image-status" role="status"></p>
+                  <div id="ban-image-review"></div>
+                </div>
+              </details>
+              <div class="ban-list" id="ban-list"></div>
+              <div class="ban-next">
+                <button type="button" class="button primary" data-action="confirm-setup">确认禁用并去选人</button>
+                <p class="muted" id="ban-next-hint"></p>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="run-pool-title" hidden>
+            <header class="panel-header">
+              <div><h2 id="run-pool-title" tabindex="-1">本局策略与扩充</h2></div>
+              <button type="button" class="button small" data-nav="expansion">编辑预设</button>
+            </header>
+            <div class="panel-body">
+              <div class="run-strategy">
+                <label>本局策略<select id="run-strategy"></select></label>
+                <p class="muted" id="run-strategy-hint"></p>
+              </div>
+              <p class="muted">按游戏实际带入，每阶最多 2 名。游戏中置灰的候选可单独标记。</p>
+              <div id="run-expansion"></div>
+              <div id="expansion-advice"></div>
+              <div class="controls"><button type="button" class="button small" data-action="open-ban-setup">下一步：核对本局禁用</button></div>
+            </div>
+          </section>
+
+          <section class="panel lineup-panel" aria-labelledby="lineup-title">
+            <header class="panel-header">
+              <div><div class="section-label">部署记录</div><h2 id="lineup-title">当前阵容</h2></div>
+              <button type="button" class="button small" data-nav="operators">从干员库添加</button>
+            </header>
+            <div class="panel-body">
+              <div class="lineup-stats" id="lineup-stats"></div>
+              <div class="lineup-list" id="lineup-list"></div>
+              <div class="controls" id="lineup-controls"></div>
+              <div class="activation-list" id="activation-list"></div>
+              <div class="distribution" id="distribution"></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="dashboard-right">
+          <details class="panel strategy-guides" hidden>
+            <summary>攻略参考 <span class="muted">按本局策略核对前提</span></summary>
+            <div class="panel-body">
+              <p class="muted">攻略目标按指定装备和打法整理。实际盟约按当前部署的干员计算。</p>
+              <div id="strategy-guide-list"></div>
+              <p class="muted">机制可查阅 <a href="https://prts.wiki/w/卫戍协议·规程/PRTS盟约记录" target="_blank" rel="noreferrer">PRTS 策略与盟约记录 ↗</a>。</p>
+            </div>
+          </details>
+          <section class="panel" aria-labelledby="core-title">
+            <header class="panel-header"><h2 id="core-title" tabindex="-1">围绕输出核心规划</h2><span class="pill" id="core-status">待选主核</span></header>
+            <div class="panel-body">
+              <p class="muted">主核决定必需盟约与叠层路线。可以锁定必带干员，也可以避开不想自动推荐的干员。</p>
+              <div class="field-row core-fields">
+                <label>搜索主核<input type="search" id="core-search" placeholder="姓名 / 原型名" autocomplete="off"></label>
+                <label>输出主核<select id="core-id"></select></label>
+                <label>必需盟约<select id="core-bond"></select></label>
+              </div>
+              <details class="route-secondary">
+                <summary>副盟约目标 <span id="route-secondary-count" class="muted">可选</span></summary>
+                <p class="muted">可多选。后期方案须同时达到所选副盟约的基础激活门槛。</p>
+                <div id="route-secondary-bonds"></div>
+              </details>
+              <fieldset class="route-locks">
+                <legend>锁定与避开</legend>
+                <div class="field-row core-fields">
+                  <label>搜索干员<input type="search" id="route-lock-search" placeholder="姓名 / 原型名" autocomplete="off"></label>
+                  <label>选择干员<select id="route-lock-id"></select></label>
+                </div>
+                <div class="controls route-preference-actions">
+                  <button type="button" class="button small" id="add-route-lock" data-action="add-route-lock" disabled>添加锁定</button>
+                  <button type="button" class="button small subtle" id="add-route-avoid" data-action="add-route-avoid" disabled>添加避开</button>
+                </div>
+                <div class="route-preference-group">
+                  <strong>已锁定</strong> <span id="route-lock-count" class="muted">0 名</span>
+                  <ul class="chips route-lock-list" id="route-lock-list" aria-label="已锁定干员" hidden></ul>
+                </div>
+                <div class="route-preference-group">
+                  <strong>已避开</strong> <span id="route-avoid-count" class="muted">0 名</span>
+                  <ul class="chips route-lock-list" id="route-avoid-list" aria-label="已避开干员" hidden></ul>
+                </div>
+                <p class="muted">成型阵容保留锁定干员。避开只影响自动构筑和盟约补位，干员仍可手动上阵。</p>
+              </fieldset>
+              <div class="planner-options core-fields">
+                <label>前期可用最高阶<select id="route-tier"></select></label>
+                <label>主要输出类型<select id="core-damage"><option value="unknown">自动列出适用条件</option><option value="physical">物理</option><option value="arts">法术</option><option value="mixed">含法术的混合输出</option><option value="other">元素 / 真实</option></select></label>
+                <label>主盟约当前层数<input type="number" id="core-stacks" min="0" max="99999" placeholder="可不填"></label>
+                <label>规划部署上限<input type="number" id="route-size" min="1" max="8" value="8" required></label>
+              </div>
+              <div id="core-preview"></div>
+              <div class="planner-footer"><span class="muted">后期阵容至少保留一名治疗位，医疗职业和带「聚合」的干员均可担任。</span><button type="button" class="button primary" data-action="generate-route" id="generate-route">生成构筑路线 <span aria-hidden="true">↗</span></button></div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="route-title">
+            <header class="panel-header"><div><div class="section-label">04 / 招募与换位</div><h2 id="route-title">本局构筑路线</h2></div><span class="pill" id="route-badge">等待规划</span></header>
+            <div class="panel-body" id="route-results"></div>
+          </section>
+
+          <details class="panel auxiliary-planner">
+          <summary>盟约补位工具 <span class="muted">按自定目标找最少部署</span></summary>
+          <section class="panel planner-panel" aria-labelledby="planner-title">
+            <header class="panel-header">
+              <div><div class="section-label">盟约补位</div><h2 id="planner-title">选择目标盟约</h2></div>
+              <button type="button" class="button subtle small" data-action="clear-targets" id="clear-targets">清空目标</button>
+            </header>
+            <div class="panel-body">
+              <p class="muted">按目标盟约规划，至少安排一名治疗。新增成员遵循「构筑避开」。开启「保留当前阵容」可在已有部署上找补位。</p>
+              <form id="target-form" class="target-form">
+                <label>目标盟约<select id="target-bond" required></select></label>
+                <label>人数门槛<select id="target-need" required></select></label>
+                <button class="button" type="submit">添加目标</button>
+              </form>
+              <div class="target-list" id="target-list"></div>
+              <div class="planner-options">
+                <label>阵容人数上限<input id="max-size" type="number" min="1" max="8" value="8" required></label>
+                <label>新增干员最高阶<select id="max-tier"></select></label>
+                <label>最多显示<select id="plan-limit"><option>6</option><option selected>12</option><option>24</option><option>48</option><option>100</option></select></label>
+                <label class="check-control"><input type="checkbox" id="keep-lineup"> 保留当前阵容</label>
+              </div>
+              <div class="planner-footer">
+                <span class="muted">优先找最少人数的阵容。找到的同人数方案按平均等阶排序。</span>
+                <button type="button" class="button primary" data-action="generate" id="generate">生成配队方案 <span aria-hidden="true">↗</span></button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel results-panel" aria-labelledby="results-title">
+            <header class="panel-header"><div><div class="section-label">补位方案</div><h2 id="results-title">推荐阵容</h2></div><span class="pill" id="result-badge">等待规划</span></header>
+            <div class="panel-body"><div class="result-list" id="result-list"></div></div>
+          </section>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-expansion" class="view" aria-labelledby="expansion-title" hidden>
+      <section class="panel catalog-panel">
+        <header class="panel-header"><h2 id="expansion-title">扩充预设</h2><button type="button" class="button primary" data-action="open-run-pool">设置本局卡池与禁用</button></header>
+        <div class="panel-body">
+          <p class="muted">把游戏里预编的 Ⅴ阶 6 人、Ⅵ阶 6 人登记在这里。盟约来自游戏详情，等阶按游戏中实际分配的槽位填写。</p>
+          <div class="preset-slots" id="preset-slots"></div>
+          <div class="catalog-controls">
+            <label>编辑档位<select id="preset-tier"><option value="5">Ⅴ阶预设</option><option value="6">Ⅵ阶预设</option></select></label>
+            <label>搜索扩充干员<input id="preset-search" type="search" placeholder="姓名" autocomplete="off"></label>
+            <label>按盟约筛选<select id="preset-bond"></select></label>
+          </div>
+          <p class="muted" id="preset-count"></p>
+          <div class="catalog-grid expansion-grid" id="preset-grid"></div>
+        </div>
+      </section>
+    </section>
+
+    <section id="view-operators" class="view" aria-labelledby="operators-title" hidden>
+      <div class="panel deployment-options">
+        <div class="deployment-settings">
+          <label class="check-control"><input type="checkbox" id="deployment-document"> 使用人事部文档（九人口）</label>
+          <span class="muted">勾选后，本局手动布阵和自动配队最多部署 9 人。</span>
+        </div>
+        <div class="controls">
+          <button type="button" class="button small" data-action="open-ban-setup">调整本局禁用</button>
+          <button type="button" class="button small" data-action="open-route-setup">规划构筑路线</button>
+        </div>
+      </div>
+      <div class="library-workspace">
+        <section class="panel catalog-panel">
+          <header class="panel-header"><h2 id="operators-title" tabindex="-1">干员库</h2></header>
+          <div class="panel-body">
+            <div class="catalog-controls" id="operator-filters"></div>
+            <div class="operator-browser">
+              <aside class="operator-bond-filters" aria-label="盟约筛选">
+                <header class="operator-bond-filter-header"><h3>盟约筛选</h3><button type="button" class="button small subtle" data-action="clear-operator-bonds">清空盟约</button></header>
+                <p class="muted">每组任选一项，主、副盟约可组合筛选。</p>
+                <section class="operator-bond-filter-group" aria-labelledby="operator-main-bonds-title"><h4 id="operator-main-bonds-title">主盟约（核心）</h4><div class="operator-bond-options" id="operator-main-bonds"></div></section>
+                <section class="operator-bond-filter-group" aria-labelledby="operator-extra-bonds-title"><h4 id="operator-extra-bonds-title">副盟约（附加）</h4><div class="operator-bond-options" id="operator-extra-bonds"></div></section>
+              </aside>
+              <div class="operator-results">
+                <div class="catalog-toolbar"><p class="muted" id="operator-count"></p><div class="controls"><button type="button" class="button small subtle" data-action="expand-operator-details">展开当前详情</button><button type="button" class="button small subtle" data-action="collapse-operator-details">收起当前详情</button></div></div>
+                <div class="catalog-grid" id="operator-grid"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <aside class="panel library-lineup" id="library-lineup" aria-label="当前阵容"></aside>
+      </div>
+    </section>
+
+    <section id="view-bonds" class="view" aria-labelledby="bonds-title" hidden>
+      <section class="panel catalog-panel">
+        <header class="panel-header"><div><div class="section-label">资料库 / ALLIANCES</div><h2 id="bonds-title">盟约图鉴</h2></div><span class="pill" id="bond-count"></span></header>
+        <div class="panel-body">
+          <div class="catalog-controls"><label>搜索盟约<input type="search" id="bond-search" placeholder="盟约名称 / 效果" autocomplete="off"></label><label>分类<select id="bond-category"><option value="">全部分类</option><option>核心</option><option>附加</option><option>特殊</option></select></label></div>
+          <div class="catalog-toolbar"><p class="muted">展开查看盟约效果与本局成员，也可点击干员身上的盟约标签查看。</p><div class="controls"><button type="button" class="button small subtle" data-action="expand-bond-details">展开当前详情</button><button type="button" class="button small subtle" data-action="collapse-bond-details">收起当前详情</button></div></div>
+          <div class="catalog-grid" id="bond-grid"></div>
+        </div>
+      </section>
+    </section>
+
+    <section id="view-equipment" class="view" aria-labelledby="equipment-title" hidden>
+      <section class="panel catalog-panel">
+        <header class="panel-header"><div><div class="section-label">资料库 / EQUIPMENT</div><h2 id="equipment-title">装备库</h2></div><span class="pill" id="equipment-count"></span></header>
+        <div class="panel-body">
+          <div class="catalog-controls"><label>搜索装备<input type="search" id="equipment-search" placeholder="装备名称 / 效果" autocomplete="off"></label><label>装备等阶<select id="equipment-tier"></select></label></div>
+          <div class="catalog-grid" id="equipment-grid"></div>
+        </div>
+      </section>
+    </section>
+
+    <footer class="site-footer"><a href="https://prts.wiki/w/卫戍协议·规程/更新记录" target="_blank" rel="noreferrer">数据版本 序列Ⅰ 1.0.1 ↗</a><span id="footer-source">本局数据保存在此浏览器</span></footer>
+    <p class="live-status" id="live-status" role="status" aria-live="polite"></p>
+    <noscript>请启用 JavaScript 后打开战术终端。</noscript>
+  </main>
+
+  <dialog class="operator-dialog" id="operator-dialog" aria-labelledby="dialog-title"><div class="dialog-body" id="dialog-body"></div></dialog>
+  <dialog class="operator-dialog bond-dialog" id="bond-dialog" aria-labelledby="bond-dialog-title"><div class="dialog-body" id="bond-dialog-body"></div></dialog>
+  <dialog class="operator-dialog gear-dialog" id="gear-dialog" aria-labelledby="gear-dialog-title">
+    <div class="dialog-body">
+      <header class="dialog-header"><h2 id="gear-dialog-title">配装</h2><button type="button" class="button small subtle" data-action="gear-close">关闭</button></header>
+      <div id="gear-equipped"></div>
+      <div id="gear-conversion"></div>
+      <div id="gear-stock"></div>
+      <label>搜索装备<input id="gear-search" type="search" placeholder="装备名称 / 转职盟约" autocomplete="off"></label>
+      <div id="gear-results" class="gear-results"></div>
+      <p class="muted">在此登记装备与转职。装备效果可供参考，购买与战斗过程按游戏内实际情况处理。</p>
+    </div>
+  </dialog>
+</body>
+</html>
